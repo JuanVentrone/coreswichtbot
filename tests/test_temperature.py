@@ -3,7 +3,11 @@ import unittest
 import httpx
 
 from bot.api.core_switch import CoreSwitchClient
-from bot.formatters import format_contactors, format_temperature
+from bot.formatters import (
+    format_contactors,
+    format_system_events,
+    format_temperature,
+)
 
 
 class TemperatureFormattingTests(unittest.TestCase):
@@ -52,8 +56,57 @@ class TemperatureFormattingTests(unittest.TestCase):
         self.assertIn("⚪ C3 (Contactor 3): <b>UNKNOWN</b>", text)
         self.assertIn("⚠ Offline", text)
 
+    def test_system_event_format_includes_reason_time_and_recorded_voltage(self):
+        text = format_system_events(
+            {
+                "events": [
+                    {
+                        "timestamp": "2026-09-28 09:29:19 -0600",
+                        "action": "OFF",
+                        "reason": "LOW_VOLTAGE",
+                        "details": {"L1": 210.0, "L2": 219.0, "L3": 218.0},
+                    },
+                    {
+                        "timestamp": "2026-09-28 09:30:19 -0600",
+                        "action": "OFF",
+                        "reason": "Manual <shutdown>",
+                        "details": {},
+                    },
+                ]
+            }
+        )
+
+        self.assertIn("2026-09-28 09:29:19 -0600", text)
+        self.assertIn("LOW_VOLTAGE", text)
+        self.assertIn("L1: 210.0 V", text)
+        self.assertIn("Manual &lt;shutdown&gt;", text)
+        self.assertIn("no registrado en este evento", text)
+
 
 class CoreSwitchClientSwitchCompatibilityTests(unittest.IsolatedAsyncioTestCase):
+    async def test_system_events_uses_logs_endpoint_and_limit(self):
+        client = CoreSwitchClient("http://example.test")
+        seen = []
+
+        class FakeResponse:
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return {"events": [], "count": 0}
+
+        class FakeTransport:
+            async def get(self, path, params=None):
+                seen.append((path, params))
+                return FakeResponse()
+
+        client._client = FakeTransport()
+
+        result = await client.system_events(limit=5)
+
+        self.assertEqual(result, {"events": [], "count": 0})
+        self.assertEqual(seen, [("/logs/events", {"limit": 5})])
+
     async def test_switch_contactor_retries_lowercase_endpoint(self):
         client = CoreSwitchClient("http://example.test")
         seen = []

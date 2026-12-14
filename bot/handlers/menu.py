@@ -9,11 +9,17 @@ from bot.api import CoreSwitchClient
 from bot.formatters import (
     format_consumption,
     format_general_status,
+    format_system_events,
     format_switch_result,
     format_temperature,
     format_voltage,
 )
-from bot.keyboards import confirm_keyboard, main_menu_keyboard, on_off_keyboard
+from bot.keyboards import (
+    confirm_keyboard,
+    main_menu_keyboard,
+    more_menu_keyboard,
+    on_off_keyboard,
+)
 
 logger = logging.getLogger(__name__)
 router = Router(name="menu")
@@ -39,10 +45,25 @@ async def _show_menu(callback: CallbackQuery) -> None:
         )
 
 
+async def _show_more_menu(callback: CallbackQuery) -> None:
+    if callback.message:
+        await callback.message.edit_text(
+            "➕ <b>Más opciones</b>\nSelecciona una acción:",
+            parse_mode="HTML",
+            reply_markup=more_menu_keyboard(),
+        )
+
+
 @router.callback_query(F.data == "cmd:menu")
 async def cb_menu(callback: CallbackQuery) -> None:
     await callback.answer()
     await _show_menu(callback)
+
+
+@router.callback_query(F.data == "cmd:more")
+async def cb_more(callback: CallbackQuery) -> None:
+    await callback.answer()
+    await _show_more_menu(callback)
 
 
 @router.callback_query(F.data.startswith("cmd:"))
@@ -84,6 +105,8 @@ async def cb_menu_action(callback: CallbackQuery, core_api: CoreSwitchClient) ->
             text = format_consumption(await core_api.power_metrics())
         elif action == "temp":
             text = format_temperature(await core_api.temperature_metrics())
+        elif action == "logs":
+            text = format_system_events(await core_api.system_events())
         elif action == "ping":
             health = await core_api.health()
             hb = await core_api.heartbeat()
@@ -100,7 +123,12 @@ async def cb_menu_action(callback: CallbackQuery, core_api: CoreSwitchClient) ->
 
     if callback.message:
         await callback.message.answer(text, parse_mode="HTML")
-        await callback.message.answer("Menú:", reply_markup=main_menu_keyboard())
+        menu_keyboard = (
+            more_menu_keyboard()
+            if action in ("voltage", "temp", "ping", "logs")
+            else main_menu_keyboard()
+        )
+        await callback.message.answer("Menú:", reply_markup=menu_keyboard)
 
 
 @router.callback_query(F.data.startswith("set:"))
@@ -160,4 +188,7 @@ async def cb_confirm(callback: CallbackQuery, core_api: CoreSwitchClient) -> Non
 
     if callback.message:
         await callback.message.edit_text(text, parse_mode="HTML")
-        await callback.message.answer("Menú:", reply_markup=main_menu_keyboard())
+        menu_keyboard = (
+            more_menu_keyboard() if action.startswith(("luces_", "bocina_")) else main_menu_keyboard()
+        )
+        await callback.message.answer("Menú:", reply_markup=menu_keyboard)

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from html import escape
 from typing import Any
 
 
@@ -70,6 +71,38 @@ def format_temperature(metrics: dict[str, Any]) -> str:
         "🌡 <b>Temperatura</b>\n"
         "Sin datos del sensor de temperatura disponible."
     )
+
+
+def format_system_events(payload: dict[str, Any]) -> str:
+    events = payload.get("events")
+    if not isinstance(events, list) or not events:
+        return "🧾 <b>Log de eventos</b>\nNo hay eventos registrados."
+
+    lines = ["🧾 <b>Log de eventos recientes</b>"]
+    for event in events:
+        if not isinstance(event, dict):
+            continue
+        details = event.get("details")
+        if not isinstance(details, dict):
+            details = {}
+
+        voltages = [
+            f"L{phase}: {_num(details[f'L{phase}'])} V"
+            for phase in (1, 2, 3)
+            if details.get(f"L{phase}") is not None
+        ]
+        voltage_text = " · ".join(voltages) if voltages else "no registrado en este evento"
+        lines.extend(
+            [
+                "",
+                f"🕒 <code>{escape(str(event.get('timestamp') or 'N/D'))}</code>",
+                f"Acción: <b>{escape(str(event.get('action') or 'N/D'))}</b>",
+                f"Motivo: {escape(str(event.get('reason') or 'N/D'))}",
+                f"Voltaje: {escape(voltage_text)}",
+            ]
+        )
+
+    return "\n".join(lines)
 
 
 def _normalize_contactor_state(value: Any) -> str:

@@ -16,18 +16,27 @@ def main_menu_keyboard() -> InlineKeyboardMarkup:
             [
                 InlineKeyboardButton(text="📊 Estatus general", callback_data="cmd:status"),
             ],
+            [InlineKeyboardButton(text="➕ Más", callback_data="cmd:more")],
+        ]
+    )
+
+
+def more_menu_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
             [
                 InlineKeyboardButton(text="⚡ Voltaje", callback_data="cmd:voltage"),
-                InlineKeyboardButton(text="🔌 Consumo", callback_data="cmd:consumption"),
+                InlineKeyboardButton(text="💡 Luces", callback_data="cmd:luces"),
             ],
             [
                 InlineKeyboardButton(text="🌡 Temp", callback_data="cmd:temp"),
                 InlineKeyboardButton(text="📡 Ping", callback_data="cmd:ping"),
             ],
             [
-                InlineKeyboardButton(text="💡 Luces", callback_data="cmd:luces"),
                 InlineKeyboardButton(text="📢 Bocina", callback_data="cmd:bocina"),
+                InlineKeyboardButton(text="🧾 Log", callback_data="cmd:logs"),
             ],
+            [InlineKeyboardButton(text="⬅️ Menú principal", callback_data="cmd:menu")],
         ]
     )
 

@@ -19,8 +19,10 @@ class CoreSwitchClient:
     async def aclose(self) -> None:
         await self._client.aclose()
 
-    async def _get(self, path: str) -> dict[str, Any]:
-        response = await self._client.get(path)
+    async def _get(
+        self, path: str, params: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        response = await self._client.get(path, params=params)
         response.raise_for_status()
         data = response.json()
         return data if isinstance(data, dict) else {"data": data}
@@ -61,6 +63,9 @@ class CoreSwitchClient:
 
     async def temperature_metrics(self) -> dict[str, Any]:
         return await self._get("/metrics/temperature")
+
+    async def system_events(self, limit: int = 10) -> dict[str, Any]:
+        return await self._get("/logs/events", params={"limit": limit})
 
     async def switch_general(self, on: bool) -> dict[str, Any]:
         candidates: list[tuple[str, dict[str, Any]]] = []
