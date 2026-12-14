@@ -16,6 +16,7 @@ from bot.formatters import (
     format_voltage,
 )
 from bot.keyboards import main_menu_keyboard, on_off_keyboard
+from bot.notifications import FarmStateNotifier
 
 logger = logging.getLogger(__name__)
 router = Router(name="commands")
@@ -54,26 +55,40 @@ async def cmd_ping(message: Message, core_api: CoreSwitchClient) -> None:
 
 
 @router.message(Command("10_2", "apagado"))
-async def cmd_off(message: Message, core_api: CoreSwitchClient) -> None:
+async def cmd_off(
+    message: Message,
+    core_api: CoreSwitchClient,
+    farm_notifier: FarmStateNotifier,
+) -> None:
     try:
         result = await core_api.switch_general(False)
         await message.answer(
             format_switch_result("Apagado general (10-2)", result),
             parse_mode="HTML",
         )
+        if result.get("accepted") is not False and result.get("success") is not False:
+            actor = message.from_user.full_name if message.from_user else "Usuario"
+            await farm_notifier.notify_action(False, actor)
     except Exception as exc:
         logger.exception("general off failed")
         await message.answer(f"❌ Error apagado general:\n{exc}")
 
 
 @router.message(Command("10_6", "encendido"))
-async def cmd_on(message: Message, core_api: CoreSwitchClient) -> None:
+async def cmd_on(
+    message: Message,
+    core_api: CoreSwitchClient,
+    farm_notifier: FarmStateNotifier,
+) -> None:
     try:
         result = await core_api.switch_general(True)
         await message.answer(
             format_switch_result("Encendido general (10-6)", result),
             parse_mode="HTML",
         )
+        if result.get("accepted") is not False and result.get("success") is not False:
+            actor = message.from_user.full_name if message.from_user else "Usuario"
+            await farm_notifier.notify_action(True, actor)
     except Exception as exc:
         logger.exception("general on failed")
         await message.answer(f"❌ Error encendido general:\n{exc}")

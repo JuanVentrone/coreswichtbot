@@ -8,6 +8,7 @@ from bot.formatters import (
     format_system_events,
     format_temperature,
 )
+from bot.notifications import FarmStateNotifier
 
 
 class TemperatureFormattingTests(unittest.TestCase):
@@ -81,6 +82,27 @@ class TemperatureFormattingTests(unittest.TestCase):
         self.assertIn("L1: 210.0 V", text)
         self.assertIn("Manual &lt;shutdown&gt;", text)
         self.assertIn("no registrado en este evento", text)
+
+class FarmStateNotifierTests(unittest.TestCase):
+    def test_all_contactors_off_is_farm_off(self):
+        status = {
+            "contactors": {
+                "C1": {"state": False},
+                "C2": {"state": "OFF"},
+                "C3": {"state": 0},
+            }
+        }
+        self.assertEqual(FarmStateNotifier.state_from_status(status), "OFF")
+
+    def test_all_contactors_on_is_farm_on(self):
+        status = {
+            "contactors": {
+                "C1": {"state": True},
+                "C2": {"state": "ON"},
+                "C3": {"state": 1},
+            }
+        }
+        self.assertEqual(FarmStateNotifier.state_from_status(status), "ON")
 
 
 class CoreSwitchClientSwitchCompatibilityTests(unittest.IsolatedAsyncioTestCase):

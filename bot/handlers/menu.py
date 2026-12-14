@@ -20,6 +20,7 @@ from bot.keyboards import (
     more_menu_keyboard,
     on_off_keyboard,
 )
+from bot.notifications import FarmStateNotifier
 
 logger = logging.getLogger(__name__)
 router = Router(name="menu")
@@ -154,7 +155,11 @@ async def cb_set_state(callback: CallbackQuery) -> None:
 
 
 @router.callback_query(F.data.startswith("confirm:"))
-async def cb_confirm(callback: CallbackQuery, core_api: CoreSwitchClient) -> None:
+async def cb_confirm(
+    callback: CallbackQuery,
+    core_api: CoreSwitchClient,
+    farm_notifier: FarmStateNotifier,
+) -> None:
     action = (callback.data or "").split(":", 1)[1]
     await callback.answer("Ejecutando...")
 
@@ -162,9 +167,13 @@ async def cb_confirm(callback: CallbackQuery, core_api: CoreSwitchClient) -> Non
         if action == "off":
             result = await core_api.switch_general(False)
             text = format_switch_result("Apagado general (10-2)", result)
+            if result.get("accepted") is not False and result.get("success") is not False:
+                await farm_notifier.notify_action(False, callback.from_user.full_name)
         elif action == "on":
             result = await core_api.switch_general(True)
             text = format_switch_result("Encendido general (10-6)", result)
+            if result.get("accepted") is not False and result.get("success") is not False:
+                await farm_notifier.notify_action(True, callback.from_user.full_name)
         elif action.endswith("_on") or action.endswith("_off"):
             target, state = action.rsplit("_", 1)
             on = state == "on"

@@ -12,6 +12,7 @@ from bot.api import CoreSwitchClient
 from bot.config import load_settings
 from bot.handlers import commands_router, menu_router
 from bot.middlewares import AuthMiddleware
+from bot.notifications import FarmStateNotifier
 
 logging.basicConfig(
     level=logging.INFO,
@@ -30,6 +31,14 @@ async def main() -> None:
     )
     dp = Dispatcher()
     dp["core_api"] = api
+    notifier = FarmStateNotifier(
+        bot,
+        api,
+        settings.allowed_user_ids,
+        settings.notification_poll_seconds,
+    )
+    dp["farm_notifier"] = notifier
+    monitor_task = asyncio.create_task(notifier.monitor())
 
     auth = AuthMiddleware(settings.allowed_user_ids)
     dp.message.middleware(auth)
@@ -50,6 +59,11 @@ async def main() -> None:
         logger.info("Bot iniciado. Envía /menu en Telegram.")
         await dp.start_polling(bot)
     finally:
+        monitor_task.cancel()
+        try:
+            await monitor_task
+        except asyncio.CancelledError:
+            pass
         await api.aclose()
         await bot.session.close()
 
