@@ -139,17 +139,79 @@ def _extract_contactors(status: dict[str, Any]) -> dict[str, Any]:
     return status
 
 
+def _contact_error(entry: dict[str, Any]) -> str | None:
+    for key in ("error", "message", "reason", "status_message"):
+        value = entry.get(key)
+        if value not in (None, ""):
+            return str(value)
+    return None
+
+
+def _is_offline(entry: dict[str, Any]) -> bool:
+    for key in ("online", "connected", "reachable", "available"):
+        if key in entry and entry[key] is False:
+            return True
+
+    state = _normalize_contactor_state(entry.get("state"))
+    if state in {"OFFLINE", "DISCONNECTED", "UNAVAILABLE", "OUT_OF_LINE"}:
+        return True
+
+    error = _contact_error(entry)
+    if error:
+        normalized = error.strip().lower()
+        offline_terms = (
+            "offline",
+            "fuera de linea",
+            "fuera de línea",
+            "desconectado",
+            "no disponible",
+        )
+        if any(term in normalized for term in offline_terms):
+            return True
+
+    return False
+
+
 def format_contactors(status: dict[str, Any]) -> str:
     contactors = _extract_contactors(status)
     lines = ["📊 <b>Contactores</b>"]
+
+    if not any(key in contactors for key in ("C1", "C2", "C3")):
+        top_error = _contact_error(status)
+        if top_error:
+            lines.append(f"⚪ <b>Fuera de línea o con error</b>: {escape(top_error)}")
+        else:
+            lines.append("⚪ <b>Sin datos de contactores</b>")
+        return "\n".join(lines)
+
     for key in ("C1", "C2", "C3"):
         entry = contactors.get(key) or {}
+        if not isinstance(entry, dict):
+            entry = {"state": entry}
+
         state = _normalize_contactor_state(entry.get("state", "UNKNOWN"))
-        name = entry.get("name", key)
-        icon = "🟢" if state == "ON" else "🔴" if state == "OFF" else "⚪"
-        lines.append(f"{icon} {key} ({name}): <b>{state}</b>")
-        if entry.get("error"):
-            lines.append(f"   ⚠ {entry['error']}")
+        name = escape(str(entry.get("name") or key))
+        error = _contact_error(entry)
+
+        if _is_offline(entry):
+            icon = "⚪"
+            label = "FUERA DE LÍNEA"
+        elif state == "ON":
+            icon = "🟢"
+            label = "ON"
+        elif state == "OFF":
+            icon = "🔴"
+            label = "OFF"
+        elif error:
+            icon = "⚪"
+            label = "ERROR"
+        else:
+            icon = "⚪"
+            label = state
+
+        lines.append(f"{icon} {key} ({name}): <b>{escape(label)}</b>")
+        if error:
+            lines.append(f"   ⚠ {escape(error)}")
     return "\n".join(lines)
 
 
@@ -174,15 +236,18 @@ def format_general_status(
 
 def format_switch_result(title: str, result: dict[str, Any]) -> str:
     if result.get("accepted") is False:
-        return f"❌ {title}\n{result.get('message', 'Rechazado')}"
+        message = result.get("message") or "Rechazado"
+        return f"❌ {escape(title)}\n{escape(str(message))}"
     if result.get("success") is False:
-        return f"❌ {title}\n{result.get('error', 'Fallo')}"
+        error = result.get("error") or "Fallo"
+        return f"❌ {escape(title)}\n{escape(str(error))}"
     if result.get("accepted") is True:
         msg = result.get("message") or "Aceptado"
-        return f"✅ {title}\n{msg}"
+        return f"✅ {escape(title)}\n{escape(str(msg))}"
     if result.get("success") is True:
-        return f"✅ {title}\nEstado solicitado: {result.get('requested_state', 'OK')}"
-    return f"✅ {title}\n{result}"
+        requested_state = result.get("requested_state") or "OK"
+        return f"✅ {escape(title)}\nEstado solicitado: {escape(str(requested_state))}"
+    return f"✅ {escape(title)}\n{escape(str(result))}"
 
 
 HELP_TEXT = (

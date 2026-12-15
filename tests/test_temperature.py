@@ -54,8 +54,24 @@ class TemperatureFormattingTests(unittest.TestCase):
         text = format_contactors(status)
         self.assertIn("🟢 C1 (Contactor 1): <b>ON</b>", text)
         self.assertIn("🔴 C2 (Contactor 2): <b>OFF</b>", text)
-        self.assertIn("⚪ C3 (Contactor 3): <b>UNKNOWN</b>", text)
+        self.assertIn("⚪ C3 (Contactor 3): <b>FUERA DE LÍNEA</b>", text)
         self.assertIn("⚠ Offline", text)
+
+    def test_contactors_offline_boolean_and_specific_error(self):
+        status = {
+            "contactors": {
+                "C1": {"name": "Contactor 1", "state": "UNKNOWN", "online": False},
+                "C2": {"name": "Contactor 2", "state": "OFF", "error": "Sobrecarga"},
+                "C3": {"name": "Contactor 3", "state": "UNKNOWN", "error": "Timeout RS485"},
+            }
+        }
+
+        text = format_contactors(status)
+        self.assertIn("⚪ C1 (Contactor 1): <b>FUERA DE LÍNEA</b>", text)
+        self.assertIn("🔴 C2 (Contactor 2): <b>OFF</b>", text)
+        self.assertIn("⚠ Sobrecarga", text)
+        self.assertIn("⚪ C3 (Contactor 3): <b>ERROR</b>", text)
+        self.assertIn("⚠ Timeout RS485", text)
 
     def test_system_event_format_includes_reason_time_and_recorded_voltage(self):
         text = format_system_events(
